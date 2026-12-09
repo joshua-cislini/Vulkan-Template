@@ -1,7 +1,12 @@
-# clang-tidy configuration (used by clangd in the editor and by `make tidy`).
+# .clang-tidy — pragmatic defaults for C++23 & Vulkan (modeled after C-Template).
 # Docs: https://clang.llvm.org/extra/clang-tidy/checks/list.html
 #
-# A pragmatic set for C++23: bug finders, performance, and modernization checks on.
+# Policy: on = catches real bugs and common mistakes;
+#         off = purely stylistic, or too noisy to act on with the Vulkan C API.
+# Note: YAML folded strings (`Checks: >`) treat `#` as literal text, so keep
+# comments outside the check list.
+# Dry-run changes on one file first:  clang-tidy -p . src/vulkan_app.cpp
+
 Checks: >
   -*,
   bugprone-*,
@@ -14,19 +19,35 @@ Checks: >
   readability-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-assignment-in-if-condition,
+  -bugprone-branch-clone,
+  -bugprone-exception-escape,
+  -bugprone-invalid-enum-default-initialization,
+  -bugprone-signed-bitwise,
   -cert-err33-c,
+  -cert-err58-cpp,
+  -cert-oop54-cpp,
+  -cert-str34-c,
   -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -modernize-avoid-c-arrays,
+  -modernize-use-designated-initializers,
   -modernize-use-trailing-return-type,
+  -modernize-use-nodiscard,
   -readability-braces-around-statements,
   -readability-identifier-length,
+  -readability-identifier-naming,
   -readability-magic-numbers,
   -readability-function-cognitive-complexity,
   -readability-avoid-unconditional-preprocessor-if,
   -readability-uppercase-literal-suffix,
+  -readability-function-size,
+  -readability-trailing-comma,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 
-# Only report diagnostics for the project's headers and sources.
+# Only report diagnostics for the project's headers and sources
+# (third-party headers in include/vendor/ are excluded).
 HeaderFilterRegex: '^.*[/\\](include|src|tests)[/\\].*$'
+ExcludeHeaderFilterRegex: '^.*[/\\]include[/\\]vendor[/\\].*$'
 
 WarningsAsErrors: ''
 FormatStyle: file

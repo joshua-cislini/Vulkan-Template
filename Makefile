@@ -1,13 +1,12 @@
 # =============================================================================
-#  Vulkan C++23 Starter Template — Build System (Makefile)
+#  Generic Vulkan C++23 build system (Makefile) — modeled after C-Template
 # =============================================================================
-#  Designed as a zero-maintenance build engine for your Vulkan applications:
-#    - Project settings, dependencies, and flags are configured in config.mk
-#    - Drop your C++ sources into src/ and headers into include/
-#    - Drop shaders into shaders/ (automatically compiled to SPIR-V)
-#    - Drop third-party libraries into lib/, and runtime DLLs into bin/
-#    - Add unit and integration tests into tests/
-#  The build system automatically detects, compiles, and links your code.
+#  You normally do NOT need to edit this file:
+#    - project settings live in config.mk
+#    - source files go into src/, headers into include/
+#    - GLSL shaders go into shaders/ (auto-compiled to SPIR-V with glslc)
+#    - third-party libraries go into lib/, runtime DLLs/shared libs into bin/
+#    - unit tests go into tests/ (test_*.cpp)
 #
 #  Works on Windows (MSYS2 / MinGW-w64, from a POSIX shell OR plain cmd.exe),
 #  Linux and macOS with GNU Make. Run `make help` for the available targets.
@@ -31,6 +30,63 @@ find_dirs = $(sort $(patsubst %/,%,$1 $(dir $(wildcard $1/*/) $(call rwildcard,$
 
 # Folder name of the project (spaces replaced by underscores).
 PROJECT_DIR_NAME := $(subst ?,_,$(notdir $(subst $(space),?,$(CURDIR))))
+
+# --- Configuration (with fallbacks if config.mk is untouched or missing) -----
+
+-include config.mk
+
+PROJECT              ?= $(PROJECT_DIR_NAME)
+VERSION              ?= 0.1.0
+PROJECT_TYPE         ?= executable
+BUILD                ?= debug
+ifeq ($(origin CXX),default)
+CXX                  := g++
+endif
+CXX_STANDARD         ?= c++23
+WARNINGS             ?= -Wall -Wextra -Wpedantic -Wshadow -Wformat=2 -Wundef \
+                        -Wnon-virtual-dtor -Woverloaded-virtual -Wno-missing-field-initializers
+WERROR               ?= 0
+DEBUG_CXXFLAGS       ?= -g3 -O0 -DDEBUG
+RELEASE_CXXFLAGS     ?= -O2 -DNDEBUG
+DEBUG_LDFLAGS        ?=
+RELEASE_LDFLAGS      ?= -s
+DEBUG_SHADER_FLAGS   ?= -g
+RELEASE_SHADER_FLAGS ?= -O
+SANITIZE             ?=
+EXTRA_CPPFLAGS       ?=
+EXTRA_CXXFLAGS       ?=
+EXTRA_LDFLAGS        ?=
+EXTRA_SHADER_FLAGS   ?=
+LDLIBS               ?=
+FALLBACK_LDLIBS      ?=
+PKG_CONFIG_PACKAGES  ?= vulkan glfw3
+SRC_DIR              ?= src
+INC_DIR              ?= include
+SHADER_DIR           ?= shaders
+LIB_DIR              ?= lib
+BIN_DIR              ?= bin
+TEST_DIR             ?= tests
+BUILD_DIR            ?= build
+AUTO_LINK            ?= 1
+AUTO_LINK_EXCLUDE    ?=
+FORMAT_EXCLUDE       ?= $(INC_DIR)/vendor/%
+MAIN_SRC             ?= $(SRC_DIR)/main.cpp
+COMPILE_COMMANDS     ?= 1
+CLANG_FORMAT         ?= clang-format
+CLANG_TIDY           ?= clang-tidy
+PKG_CONFIG           ?= pkg-config
+GLSLC                ?= glslc
+ARGS                 ?=
+
+.DEFAULT_GOAL := all
+
+# `make release <goals>` / `make debug <goals>` select the build mode.
+ifneq ($(filter release,$(MAKECMDGOALS)),)
+override BUILD := release
+endif
+ifneq ($(filter debug,$(MAKECMDGOALS)),)
+override BUILD := debug
+endif
 
 # --- Host / shell detection --------------------------------------------------
 
@@ -60,77 +116,25 @@ endif
 # GNU Make >= 4 (needed for $(file) and for setting -j from inside the makefile).
 MAKE_4 := $(if $(filter 4,$(firstword $(sort $(MAKE_VERSION) 4))),1,)
 
-# --- Configuration (with fallbacks if config.mk is untouched or missing) -----
-
--include config.mk
-
-PROJECT             ?= $(PROJECT_DIR_NAME)
-VERSION             ?= 0.1.0
-PROJECT_TYPE        ?= executable
-BUILD               ?= debug
-ifeq ($(origin CXX),default)
-CXX                 := g++
-endif
-CXX_STANDARD        ?= c++23
-WARNINGS            ?= -Wall -Wextra -Wpedantic -Wshadow -Wformat=2 -Wundef \
-                       -Wnon-virtual-dtor -Woverloaded-virtual
-WERROR              ?= 0
-DEBUG_CXXFLAGS      ?= -g3 -O0 -DDEBUG
-RELEASE_CXXFLAGS    ?= -O2 -DNDEBUG
-DEBUG_LDFLAGS       ?=
-RELEASE_LDFLAGS     ?= -s
-SANITIZE            ?=
-EXTRA_CPPFLAGS      ?=
-EXTRA_CXXFLAGS      ?=
-EXTRA_LDFLAGS       ?=
-LDLIBS              ?=
-PKG_CONFIG_PACKAGES ?= vulkan glfw3
-SRC_DIR             ?= src
-INC_DIR             ?= include
-SHADER_DIR          ?= shaders
-LIB_DIR             ?= lib
-BIN_DIR             ?= bin
-TEST_DIR            ?= tests
-BUILD_DIR           ?= build
-AUTO_LINK           ?= 1
-AUTO_LINK_EXCLUDE   ?=
-MAIN_SRC            ?= $(SRC_DIR)/main.cpp
-COMPILE_COMMANDS    ?= 1
-CLANG_FORMAT        ?= clang-format
-CLANG_TIDY          ?= clang-tidy
-PKG_CONFIG          ?= pkg-config
-GLSLC               ?= glslc
-ARGS                ?=
-
-.DEFAULT_GOAL := all
-
-# `make release <goals>` / `make debug <goals>` select the build mode.
-ifneq ($(filter release,$(MAKECMDGOALS)),)
-override BUILD := release
-endif
-ifneq ($(filter debug,$(MAKECMDGOALS)),)
-override BUILD := debug
-endif
-
 # --- Shell abstraction -------------------------------------------------------
 
 ifeq ($(SHELL_TYPE),cmd)
   native_path = $(subst /,\,$1)
   DEV_NULL := nul
-  MKDIR   = if not exist "$(call native_path,$1)" mkdir "$(call native_path,$1)"
-  RMDIR   = if exist "$(call native_path,$1)" rmdir /s /q "$(call native_path,$1)"
-  RMFILE  = if exist "$(call native_path,$1)" del /q "$(call native_path,$1)"
-  COPY    = copy /y "$(call native_path,$1)" "$(call native_path,$2)" >nul
-  RUN     = $(call native_path,$1)
-  LOGLINE = @echo   $1	$2
+  MKDIR    = if not exist "$(call native_path,$1)" mkdir "$(call native_path,$1)"
+  RMDIR    = if exist "$(call native_path,$1)" rmdir /s /q "$(call native_path,$1)"
+  RMFILE   = if exist "$(call native_path,$1)" del /q "$(call native_path,$1)"
+  COPY     = copy /y "$(call native_path,$1)" "$(call native_path,$2)" >nul
+  RUN      = $(call native_path,$1)
+  LOGLINE  = @echo   $1	$2
 else
   DEV_NULL := /dev/null
-  MKDIR   = mkdir -p "$1"
-  RMDIR   = rm -rf "$1"
-  RMFILE  = rm -f "$1"
-  COPY    = cp -f "$1" "$2"
-  RUN     = $(if $(filter /%,$1),$1,./$1)
-  LOGLINE = @printf '  %-6s %s\n' '$1' '$2'
+  MKDIR    = mkdir -p "$1"
+  RMDIR    = rm -rf "$1"
+  RMFILE   = rm -f "$1"
+  COPY     = cp -f "$1" "$2"
+  RUN      = $(if $(filter /%,$1),$1,./$1)
+  LOGLINE  = @printf '  %-6s %s\n' '$1' '$2'
 endif
 
 # Quiet output by default; `make V=1` prints the full commands.
@@ -162,11 +166,13 @@ endif
 # --- Build mode --------------------------------------------------------------
 
 ifeq ($(BUILD),debug)
-  MODE_CXXFLAGS := $(DEBUG_CXXFLAGS)
-  MODE_LDFLAGS  := $(DEBUG_LDFLAGS)
+  MODE_CXXFLAGS     := $(DEBUG_CXXFLAGS)
+  MODE_LDFLAGS      := $(DEBUG_LDFLAGS)
+  MODE_SHADER_FLAGS := $(DEBUG_SHADER_FLAGS)
 else ifeq ($(BUILD),release)
-  MODE_CXXFLAGS := $(RELEASE_CXXFLAGS)
-  MODE_LDFLAGS  := $(RELEASE_LDFLAGS)
+  MODE_CXXFLAGS     := $(RELEASE_CXXFLAGS)
+  MODE_LDFLAGS      := $(RELEASE_LDFLAGS)
+  MODE_SHADER_FLAGS := $(RELEASE_SHADER_FLAGS)
 else
   $(error BUILD must be 'debug' or 'release', got '$(BUILD)')
 endif
@@ -220,14 +226,20 @@ ALL_OBJECTS          := $(call to_obj,$(ALL_SOURCES))
 FORMAT_FILES := $(sort $(foreach d,$(SRC_DIR) $(INC_DIR) $(TEST_DIR), \
                        $(call rwildcard,$d,*.cpp) $(call rwildcard,$d,*.cxx) $(call rwildcard,$d,*.cc) \
                        $(call rwildcard,$d,*.hpp) $(call rwildcard,$d,*.h)))
+FORMAT_FILES := $(filter-out $(FORMAT_EXCLUDE),$(FORMAT_FILES))
 
 # --- Shaders (Vulkan SPIR-V) -------------------------------------------------
 
 SHADER_EXTS := vert frag comp geom tesc tese mesh task rgen rchit rmiss rahit rint rcall
 SHADERS     := $(sort $(foreach ext,$(SHADER_EXTS),$(call rwildcard,$(SHADER_DIR),*.$(ext))))
 SPV_FILES   := $(patsubst $(SHADER_DIR)/%,$(OUT_BIN_DIR)/shaders/%.spv,$(SHADERS))
+SPV_DEPS    := $(patsubst $(SHADER_DIR)/%,$(OBJ_DIR)/shaders/%.d,$(SHADERS))
+SPV_DEP_DIRS := $(sort $(patsubst %/,%,$(dir $(SPV_DEPS))))
 
 # --- Recursive Include, Library, and Runtime Discovery -----------------------
+#  - include/ and src/ (plus all nested subdirectories) are added to include paths
+#  - lib/ (plus all nested subdirectories) are scanned for static/import libraries
+#  - bin/ and lib/ (plus all nested subdirectories) are scanned for runtime DLLs/.so/.dylib
 
 ALL_INC_DIRS := $(call find_dirs,$(INC_DIR)) $(call find_dirs,$(SRC_DIR))
 ALL_LIB_DIRS := $(filter-out %/cmake %/pkgconfig,$(call find_dirs,$(LIB_DIR)))
@@ -235,6 +247,7 @@ ALL_BIN_DIRS := $(call find_dirs,$(BIN_DIR))
 
 LIB_FILES := $(sort $(foreach p,$(LINK_LIB_GLOB),$(call rwildcard,$(LIB_DIR),$p)))
 # When a library exists both as shared/import and static, prefer the shared one
+# (static libraries often need extra system libraries to link).
 LIB_FILES := $(filter-out $(patsubst %.dll.a,%.a,$(filter %.dll.a,$(LIB_FILES))) \
                           $(patsubst %.so,%.a,$(filter %.so,$(LIB_FILES))) \
                           $(patsubst %.dylib,%.a,$(filter %.dylib,$(LIB_FILES))),$(LIB_FILES))
@@ -242,6 +255,7 @@ LIB_FILES := $(filter-out $(addprefix %/,$(AUTO_LINK_EXCLUDE)) $(AUTO_LINK_EXCLU
 
 ifeq ($(AUTO_LINK),1)
   ifeq ($(PLATFORM),linux)
+    # -l:<file> records the bare file name in the executable (not the path).
     AUTO_LIBS := $(addprefix -l:,$(notdir $(LIB_FILES)))
   else
     AUTO_LIBS := $(LIB_FILES)
@@ -271,6 +285,7 @@ SANITIZE_FLAGS := $(if $(strip $(SANITIZE)),-fsanitize=$(SANITIZE) -fno-omit-fra
 
 ALL_CPPFLAGS := $(addprefix -I,$(ALL_INC_DIRS)) \
                 -DPROJECT_NAME=\"$(PROJECT)\" -DPROJECT_VERSION=\"$(VERSION)\" \
+                -DSHADER_OUT_DIR=\"$(OUT_BIN_DIR)/shaders\" \
                 $(PKG_CFLAGS) $(EXTRA_CPPFLAGS) $(CPPFLAGS)
 ALL_CXXFLAGS := -std=$(CXX_STANDARD) $(WARNINGS) $(if $(filter 1,$(WERROR)),-Werror) \
                 $(MODE_CXXFLAGS) $(SANITIZE_FLAGS) $(PIC_FLAGS) $(EXTRA_CXXFLAGS) $(CXXFLAGS)
@@ -278,7 +293,7 @@ ALL_LDFLAGS  := $(MODE_LDFLAGS) $(SANITIZE_FLAGS) $(addprefix -L,$(ALL_LIB_DIRS)
                 $(RPATH) $(EXTRA_LDFLAGS) $(LDFLAGS)
 ALL_LDLIBS   := $(if $(LINK_GROUP),-Wl$(comma)--as-needed) \
                 $(if $(AUTO_LIBS),$(if $(LINK_GROUP),-Wl$(comma)--start-group) $(AUTO_LIBS) $(if $(LINK_GROUP),-Wl$(comma)--end-group)) \
-                $(if $(PKG_LIBS),$(PKG_LIBS),$(LDLIBS))
+                $(if $(strip $(PKG_LIBS)),$(PKG_LIBS),$(FALLBACK_LDLIBS)) $(LDLIBS)
 DEPFLAGS     := -MMD -MP
 
 # Rebuild everything when the build configuration changes.
@@ -303,9 +318,11 @@ TEST_RUNS  := $(addprefix run-,$(TEST_NAMES))
 # Every directory that must exist.
 ALL_DIRS := $(sort $(OUT_BIN_DIR) \
                    $(if $(SPV_FILES),$(sort $(patsubst %/,%,$(dir $(SPV_FILES))))) \
+                   $(SPV_DEP_DIRS) \
                    $(patsubst %/,%,$(dir $(ALL_OBJECTS))))
 
 # --- compile_commands.json (clangd, clang-tidy) ------------------------------
+#  Rewritten whenever the list of sources or the flags change.
 
 ifeq ($(COMPILE_COMMANDS)$(MAKE_4),11)
   ifeq ($(SHELL_TYPE),cmd)
@@ -332,6 +349,7 @@ endif
 
 .PHONY: all debug release run test clean rebuild format format-check tidy info help shaders $(TEST_RUNS)
 
+# Keep object files that are only needed by the test executables.
 .SECONDARY:
 
 all: $(TARGET) $(RUNTIME_COPIES) $(SPV_FILES)
@@ -360,9 +378,11 @@ $(OBJ_DIR)/%.o: %.cc $(BUILD_FILES) | $$(@D)
 
 shaders: $(SPV_FILES)
 
-$(OUT_BIN_DIR)/shaders/%.spv: $(SHADER_DIR)/% $(BUILD_FILES) | $$(@D)
+$(OUT_BIN_DIR)/shaders/%.spv: $(SHADER_DIR)/% $(BUILD_FILES) | $$(@D) $(SPV_DEP_DIRS)
 	$(call LOG,GLSLC,$<)
-	$(Q)$(GLSLC) $< -o $@
+	$(Q)$(GLSLC) $(MODE_SHADER_FLAGS) $(EXTRA_SHADER_FLAGS) -MD -MF $(OBJ_DIR)/shaders/$*.d $< -o $@
+
+-include $(SPV_DEPS)
 
 # --- Link --------------------------------------------------------------------
 
@@ -407,6 +427,8 @@ endef
 $(foreach f,$(RUNTIME_FILES),$(eval $(call COPY_RULE,$f)))
 
 # --- Directories -------------------------------------------------------------
+#  Each directory depends on its listed ancestors so that parallel builds
+#  never race while creating them.
 
 $(foreach d,$(ALL_DIRS),$(eval $d: | $(foreach a,$(ALL_DIRS),$(if $(filter $a/%,$d),$a))))
 $(ALL_DIRS):
@@ -458,13 +480,14 @@ info:
 	$(info Output         : $(TARGET))
 	$(info Sources        : $(SOURCES))
 	$(info Shaders        : $(SHADERS))
-	$(info Shader compiler: $(GLSLC))
+	$(info Shader compiler: $(GLSLC) $(strip $(MODE_SHADER_FLAGS) $(EXTRA_SHADER_FLAGS)))
 	$(info Tests          : $(TEST_NAMES))
 	$(info Include dirs   : $(ALL_INC_DIRS))
 	$(info Library dirs   : $(ALL_LIB_DIRS))
 	$(info Auto-linked    : $(AUTO_LIBS))
 	$(info Runtime files  : $(RUNTIME_FILES))
 	$(info pkg-config     : $(PKG_CONFIG_PACKAGES))
+	$(info Fallback libs  : $(if $(strip $(PKG_LIBS)),(not used; pkg-config succeeded),$(FALLBACK_LDLIBS)))
 	$(info CPPFLAGS       : $(strip $(ALL_CPPFLAGS)))
 	$(info CXXFLAGS       : $(strip $(ALL_CXXFLAGS)))
 	$(info LDFLAGS        : $(strip $(ALL_LDFLAGS)))
@@ -491,5 +514,5 @@ help:
 	$(info Variables:)
 	$(info $(space) BUILD=debug|release   V=1 (verbose)   WERROR=1   SANITIZE=address,undefined)
 	$(info )
-	$(info Project settings live in config.mk; drop headers in $(INC_DIR)/, shaders in $(SHADER_DIR)/.)
+	$(info Project settings live in config.mk; drop headers in $(INC_DIR)/, shaders in $(SHADER_DIR)/, libs in $(LIB_DIR)/, DLLs in $(BIN_DIR)/.)
 	@cd .

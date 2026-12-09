@@ -1,6 +1,6 @@
 # Vulkan C++23 Project Template
 
-A professional, cross-platform, zero-friction **Pragmatic C++23** Vulkan starter template designed for learning Vulkan and building graphics engines, demos, and games—modeled on the build architecture of [C-Template](https://github.com/joshua-cislini/C-Template.git) and the coding conventions and lifecycle structure of [vulkan-tutorial.com](https://vulkan-tutorial.com/).
+A professional, cross-platform, zero-friction **Pragmatic C++23** Vulkan starter template designed for learning Vulkan and building graphics engines, demos, and games, modeled on the build architecture of [C-Template](https://github.com/joshua-cislini/C-Template.git) and the coding conventions and lifecycle structure of [vulkan-tutorial.com](https://vulkan-tutorial.com/).
 
 It ships with a clean, extensively documented **Hello Triangle** Vulkan renderer (`VulkanApp` + `vulkan_utils`) featuring automated GLSL-to-SPIR-V shader compilation with `#include` dependency tracking, RAII + exception lifecycle management, validation layers, dynamic viewport/scissor state, `VUID-00067`-safe per-image semaphore synchronization, and turnkey VS Code & CI tooling.
 
@@ -108,7 +108,7 @@ The build system is a zero-maintenance engine: as you add, rename, or reorganize
 ## Key Features
 
 - **Pragmatic C++23 Design**:
-  Deterministic RAII + `std::runtime_error` error handling (matching `vulkan-tutorial.com`), `std::source_location` error diagnostics (`checkVkResult`), `std::span`, `std::optional`, `std::filesystem`, and `std::format`—without heavy template bloat.
+  Deterministic RAII + `std::runtime_error` error handling (matching `vulkan-tutorial.com`), `std::source_location` error diagnostics (`checkVkResult`), `std::span`, `std::optional`, `std::filesystem`, and `std::format`, without heavy template bloat.
 - **`vulkan-tutorial.com` Conventions & Complete Baseline**:
   `PascalCase` structs/classes, `camelCase` methods/variables, GLFW `GLFW_NO_API` windowing, debug messenger chained into `VkInstanceCreateInfo::pNext`, GPU suitability scoring, swap chain creation & resize/minimize recreation, render pass, dynamic viewport & scissor, push constant animation, and `MAX_FRAMES_IN_FLIGHT = 2`.
 - **Validation-Clean Synchronization (`VUID-00067` Fixed)**:

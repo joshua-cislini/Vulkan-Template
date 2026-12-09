@@ -1,0 +1,15 @@
+# LeakSanitizer (LSan) suppressions for third-party Vulkan loader, GPU drivers,
+# and windowing libraries.
+#
+# Why this exists:
+#   Under `SANITIZE=address,undefined` on Linux, LeakSanitizer checks for unfreed
+#   allocations at process exit. System Vulkan loaders (`libvulkan.so.1`) and
+#   dlopen'd GPU/software ICD drivers (e.g. Mesa Lavapipe / llvmpipe in CI) perform
+#   one-time `pthread_once` allocations that are not freed before `dlclose()`/exit.
+#   Suppressing only frames passing through these system libraries keeps
+#   LeakSanitizer fully active for all C++ code in `src/` and `tests/`.
+leak:libvulkan.so
+leak:libvulkan_
+leak:libLLVM
+leak:libglfw
+leak:libX11

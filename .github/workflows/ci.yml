@@ -49,6 +49,8 @@ jobs:
       - name: Test with sanitizers
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum make test CXX=${{ matrix.cxx }} WERROR=1 SANITIZE=address,undefined BUILD_DIR=build-asan
+        env:
+          LSAN_OPTIONS: suppressions=tests/lsan.supp
 
       - name: Build (release)
         run: make release CXX=${{ matrix.cxx }} WERROR=1

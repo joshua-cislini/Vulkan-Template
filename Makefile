@@ -67,6 +67,7 @@ LIB_DIR              ?= lib
 BIN_DIR              ?= bin
 TEST_DIR             ?= tests
 BUILD_DIR            ?= build
+LSAN_SUPPRESSIONS    ?= $(TEST_DIR)/lsan.supp
 AUTO_LINK            ?= 1
 AUTO_LINK_EXCLUDE    ?=
 FORMAT_EXCLUDE       ?= $(INC_DIR)/vendor/%
@@ -205,6 +206,19 @@ else
   RUNTIME_GLOB  := *.so *.so.*
   RPATH         := -Wl,-rpath,'$$ORIGIN'
   LINK_GROUP    := 1
+endif
+
+# Apply LeakSanitizer suppressions for third-party Vulkan/Mesa drivers on Linux
+# when running with `SANITIZE=address,...`, unless the caller already supplied
+# `suppressions=` in LSAN_OPTIONS.
+ifeq ($(PLATFORM),linux)
+  ifneq ($(findstring address,$(SANITIZE)),)
+    ifneq ($(wildcard $(LSAN_SUPPRESSIONS)),)
+      ifeq ($(findstring suppressions=,$(LSAN_OPTIONS)),)
+        TEST_ENV := LSAN_OPTIONS="$(if $(strip $(LSAN_OPTIONS)),$(LSAN_OPTIONS):,)suppressions=$(LSAN_SUPPRESSIONS)"
+      endif
+    endif
+  endif
 endif
 
 # --- Sources -----------------------------------------------------------------
@@ -452,7 +466,7 @@ endif
 
 $(TEST_RUNS): run-%: $(OUT_BIN_DIR)/%$(EXE) $(RUNTIME_COPIES) $(SPV_FILES)
 	$(call LOG,TEST,$*)
-	$(Q)$(call RUN,$<)
+	$(Q)$(TEST_ENV) $(call RUN,$<)
 
 # --- Housekeeping ------------------------------------------------------------
 

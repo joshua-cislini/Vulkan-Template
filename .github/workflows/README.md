@@ -39,7 +39,7 @@ flowchart TD
 - **Linux**: Installs `g++`, `clang`, `libvulkan-dev`, `libglfw3-dev`, `glslc`, `mesa-vulkan-drivers` (Lavapipe software Vulkan ICD), `vulkan-tools`, and `xvfb`. Runs:
   1. `make CXX=<cxx> WERROR=1`
   2. `xvfb-run --auto-servernum make test CXX=<cxx> WERROR=1`
-  3. `xvfb-run --auto-servernum make test CXX=<cxx> WERROR=1 SANITIZE=address,undefined BUILD_DIR=build-asan`
+  3. `xvfb-run --auto-servernum make test CXX=<cxx> WERROR=1 SANITIZE=address,undefined BUILD_DIR=build-asan` (uses [`tests/lsan.supp`](../../tests/lsan.supp) via `LSAN_OPTIONS` to suppress one-time Mesa Lavapipe / `libvulkan.so.1` driver allocations while still checking all project C++ code for leaks)
   4. `make release CXX=<cxx> WERROR=1`
 - **macOS**: Installs `pkg-config`, `vulkan-headers`, `vulkan-loader`, `molten-vk`, `glfw`, `shaderc`, then runs debug build, MoltenVK tests, and release build with `CXX=clang++ WERROR=1`.
 

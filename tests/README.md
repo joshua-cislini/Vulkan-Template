@@ -54,3 +54,9 @@ Run this suite individually with:
 ```bash
 make run-test_vulkan
 ```
+
+---
+
+## AddressSanitizer / LeakSanitizer Suppressions (`tests/lsan.supp`)
+
+When running `make test SANITIZE=address,undefined` on Linux, system Vulkan loaders (`libvulkan.so.1`) and Mesa software ICDs (`llvmpipe` / Lavapipe) perform one-time `pthread_once` allocations that are not freed before `dlclose()`/process exit. [`tests/lsan.supp`](lsan.supp) suppresses only leaks originating inside those third-party driver/windowing libraries (automatically applied via `LSAN_OPTIONS` by the `Makefile`), keeping LeakSanitizer active for all project C++ code.
